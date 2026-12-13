@@ -90,7 +90,34 @@ describe("miniclaw ad selection", () => {
     }
   });
 
-  it("validates before numeric-id filtering like Python", async () => {
+  it("skips an ad file without required fields instead of failing the run", async () => {
+    const tmp = await fs.mkdtemp(path.join(os.tmpdir(), "miniclaw-missing-"));
+    try {
+      await fs.mkdir(path.join(tmp, "ads", "ok"), { recursive: true });
+      await fs.mkdir(path.join(tmp, "ads", "broken"), { recursive: true });
+      await fs.writeFile(path.join(tmp, "ads", "ok", "ad.yaml"),
+        "active: true\nid: 5\ntitle: a complete listing title\ndescription: d\ncategory: Audio_und_Hifi\n");
+      await fs.writeFile(path.join(tmp, "ads", "broken", "ad.yaml"), "active: true\nid: 6\ndescription: no title\n");
+      const originalError = console.error;
+      console.error = () => {};
+      let ads;
+      try {
+        ads = await loadSelectedAds({
+          config: new Config({ ad_files: ["ads/**/ad.yaml"], categories: {} }),
+          configPath: path.join(tmp, "config.yaml"),
+          selector: "all",
+          excludeAdsWithId: false,
+        });
+      } finally {
+        console.error = originalError;
+      }
+      assert.deepEqual(ads.map((entry) => entry.ad.id), [5]);
+    } finally {
+      await fs.rm(tmp, { force: true, recursive: true });
+    }
+  });
+
+  it("an unselected over-long ad does not block a numeric-id selection (owner decision 2026-12-13)", async () => {
     const tmp = await fs.mkdtemp(path.join(os.tmpdir(), "miniclaw-numeric-"));
     const validDir = path.join(tmp, "ads", "valid");
     const invalidDir = path.join(tmp, "ads", "invalid");
@@ -125,13 +152,31 @@ describe("miniclaw ad selection", () => {
         ].join("\n"),
       );
 
+      const options = {
+        config: new Config({ ad_files: ["ads/**/ad.yaml"], categories: {} }),
+        configPath: path.join(tmp, "config.yaml"),
+      };
+      const selected = await loadSelectedAds({ ...options, selector: "123" });
+      assert.deepEqual(selected.map((entry) => entry.ad.id), [123]);
+
+      // Selecting all: the over-long ad is skipped with a warning.
+      const warnings = [];
+      const originalError = console.error;
+      console.error = (line) => warnings.push(String(line));
+      let all;
+      try {
+        all = await loadSelectedAds({ ...options, selector: "all", excludeAdsWithId: false });
+      } finally {
+        console.error = originalError;
+      }
+      assert.deepEqual(all.map((entry) => entry.ad.id), [123]);
+      assert.ok(warnings.some((line) =>
+        /^\[warning\] ads\/invalid\/ad\.yaml: skipped, title length exceeds 65 characters$/.test(line)), warnings.join("\n"));
+
+      // verify keeps failing on the broken ad and names its file.
       await assert.rejects(
-        loadSelectedAds({
-          config: new Config({ ad_files: ["ads/**/ad.yaml"], categories: {} }),
-          configPath: path.join(tmp, "config.yaml"),
-          selector: "123",
-        }),
-        /title length exceeds 65 characters/,
+        loadSelectedAds({ ...options, selector: "all", excludeAdsWithId: false, invalidAds: "throw" }),
+        /ads\/invalid\/ad\.yaml: title length exceeds 65 characters/,
       );
     } finally {
       await fs.rm(tmp, { force: true, recursive: true });

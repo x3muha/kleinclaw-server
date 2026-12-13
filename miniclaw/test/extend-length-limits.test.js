@@ -56,13 +56,14 @@ describe("extend/delete ignore title length limits (live 2026-12-13)", () => {
     assert.doesNotMatch(JSON.stringify(output), /title length exceeds/);
   });
 
-  it("publish still rejects the long title", async () => {
-    await assert.rejects(
-      runCommand("publish", ["--ads=all"], {
-        fetchPublishedAds: async () => [],
-        publishAd: async () => assert.fail("must not publish"),
-      }),
-      /title length exceeds 65 characters/,
-    );
+  it("publish skips the long-title ad with a warning and never submits it", async () => {
+    const published = [];
+    const output = await runCommand("publish", ["--ads=all"], {
+      fetchPublishedAds: async () => [],
+      publishAd: async ({ ad }) => { published.push(ad.id); },
+    });
+    assert.ok(!published.includes(3510366091), "long-title ad must never be submitted");
+    assert.deepEqual(published, [3597807144]);
+    assert.match(JSON.stringify(output), /apc\/ad\.yaml: skipped, title length exceeds 65 characters/);
   });
 });

@@ -9,6 +9,7 @@ import { contentHashForAd, toAd, } from "./model/ad-model.js";
 import { ValidationError } from "./model/validation-error.js";
 import { isNumericIdSelector } from "./ad-selector.js";
 import { loadDataFile } from "./io.js";
+import { activeProgress } from "./progress.js";
 const SUPPORTED_IMAGE_EXTENSIONS = new Set([".gif", ".jpg", ".jpeg", ".png"]);
 export async function findAdFiles(configPath, config) {
     const root = path.dirname(configPath);
@@ -94,7 +95,13 @@ function resolveCategoryAlias(ad, categories) {
     }
     return resolvedCategory ? { ...ad, category: resolvedCategory } : ad;
 }
-export async function loadSelectedAds({ configPath, config, selector, adFileOverrides = [], ignoreInactive = true, excludeAdsWithId = true, now = new Date(), enforceLengthLimits = true, }) {
+// One "[warning]" stderr line plus a progress notice per skipped ad file.
+function reportSkippedAd(relativePath, reason) {
+    const message = `${relativePath}: skipped, ${reason}`;
+    console.error(`[warning] ${message}`);
+    activeProgress().emit({ type: "warning", kind: "notice", source: "ads", message });
+}
+export async function loadSelectedAds({ configPath, config, selector, adFileOverrides = [], ignoreInactive = true, excludeAdsWithId = true, now = new Date(), enforceLengthLimits = true, invalidAds = "skip", }) {
     const adFiles = adFileOverrides.length
         ? [...new Set(adFileOverrides.map((entry) => path.resolve(entry)))].sort()
         : await findAdFiles(configPath, config);
@@ -105,8 +112,20 @@ export async function loadSelectedAds({ configPath, config, selector, adFileOver
     const ads = [];
     for (const filePath of adFiles) {
         const raw = asAdInput(await loadDataFile(filePath));
-        const ad = toAd(raw, config.adDefaults, { enforceLengthLimits });
         const relativePath = path.relative(root, filePath);
+        // Length limits are checked only for selected ads below: an inactive or
+        // unselected long-title ad must not affect other ads (live 2026-12-13).
+        let ad;
+        try {
+            ad = toAd(raw, config.adDefaults, { enforceLengthLimits: false });
+        }
+        catch (error) {
+            if (invalidAds === "skip" && error instanceof ValidationError) {
+                reportSkippedAd(relativePath, error.message);
+                continue;
+            }
+            throw error;
+        }
         if (ignoreInactive && !ad.active) {
             continue;
         }
@@ -131,6 +150,21 @@ export async function loadSelectedAds({ configPath, config, selector, adFileOver
             }
             if (!shouldInclude) {
                 continue;
+            }
+        }
+        if (enforceLengthLimits) {
+            try {
+                toAd(raw, config.adDefaults, { enforceLengthLimits: true });
+            }
+            catch (error) {
+                if (!(error instanceof ValidationError)) {
+                    throw error;
+                }
+                if (invalidAds === "skip") {
+                    reportSkippedAd(relativePath, error.message);
+                    continue;
+                }
+                throw new ValidationError(`${relativePath}: ${error.message}`);
             }
         }
         const resolvedAd = resolveCategoryAlias(ad, config.categories);

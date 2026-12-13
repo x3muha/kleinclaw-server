@@ -153,7 +153,15 @@ describe("download keeps ads that break publish length limits", () => {
         ignoreInactive: false,
         excludeAdsWithId: false,
       };
-      await assert.rejects(loadSelectedAds(options), /title length exceeds 65 characters/);
+      // Publish loading never selects it: verify fails, operations skip it.
+      await assert.rejects(loadSelectedAds({ ...options, invalidAds: "throw" }), /title length exceeds 65 characters/);
+      const originalError = console.error;
+      console.error = () => {};
+      try {
+        assert.deepEqual(await loadSelectedAds(options), []);
+      } finally {
+        console.error = originalError;
+      }
       const ads = await loadSelectedAds({ ...options, enforceLengthLimits: false });
       assert.deepEqual(ads.map((entry) => entry.ad.id), [3510366091]);
     } finally {

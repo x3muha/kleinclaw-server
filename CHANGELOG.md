@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- invalid ads no longer block a run (owner decision 2026-12-13, deliberate
+  departure from the Python parity of "validate everything first"): an ad
+  file that fails validation is skipped with `[warning] <path>: skipped,
+  <reason>` and a progress notice; length limits apply only to selected ads.
+  `verify` keeps failing on such files and now names the file
 - own ads overview: paging no longer depends on the first "Nächste" check.
   While the list hydrates the button can still be disabled, so ads on later
   pages were never reached (live 2026-12-13: an ad on page 2 expiring the

@@ -18,6 +18,7 @@ import { Config } from "./model/config-model.js";
 import { ValidationError } from "./model/validation-error.js";
 import { isNumericIdSelector } from "./ad-selector.js";
 import { loadDataFile } from "./io.js";
+import { activeProgress } from "./progress.js";
 
 export interface LoadedAd {
   filePath: string;
@@ -39,6 +40,12 @@ export interface LoadAdsOptions {
    * `false` so a saved older ad with a long title cannot block `--ads=new`.
    */
   enforceLengthLimits?: boolean;
+  /**
+   * What to do with an ad file that fails validation. "skip" (default) leaves
+   * it out with a warning, so one broken or over-long ad never blocks the
+   * other ads of a run. "throw" fails the run (used by verify).
+   */
+  invalidAds?: "skip" | "throw";
 }
 
 const SUPPORTED_IMAGE_EXTENSIONS = new Set([".gif", ".jpg", ".jpeg", ".png"]);
@@ -141,6 +148,13 @@ function resolveCategoryAlias(ad: Ad, categories: Record<string, string>): Ad {
   return resolvedCategory ? { ...ad, category: resolvedCategory } : ad;
 }
 
+// One "[warning]" stderr line plus a progress notice per skipped ad file.
+function reportSkippedAd(relativePath: string, reason: string): void {
+  const message = `${relativePath}: skipped, ${reason}`;
+  console.error(`[warning] ${message}`);
+  activeProgress().emit({ type: "warning", kind: "notice", source: "ads", message });
+}
+
 export async function loadSelectedAds({
   configPath,
   config,
@@ -150,6 +164,7 @@ export async function loadSelectedAds({
   excludeAdsWithId = true,
   now = new Date(),
   enforceLengthLimits = true,
+  invalidAds = "skip",
 }: LoadAdsOptions): Promise<LoadedAd[]> {
   const adFiles = adFileOverrides.length
     ? [...new Set(adFileOverrides.map((entry) => path.resolve(entry)))].sort()
@@ -162,8 +177,19 @@ export async function loadSelectedAds({
 
   for (const filePath of adFiles) {
     const raw = asAdInput(await loadDataFile(filePath));
-    const ad = toAd(raw, config.adDefaults, { enforceLengthLimits });
     const relativePath = path.relative(root, filePath);
+    // Length limits are checked only for selected ads below: an inactive or
+    // unselected long-title ad must not affect other ads (live 2026-12-13).
+    let ad: Ad;
+    try {
+      ad = toAd(raw, config.adDefaults, { enforceLengthLimits: false });
+    } catch (error) {
+      if (invalidAds === "skip" && error instanceof ValidationError) {
+        reportSkippedAd(relativePath, error.message);
+        continue;
+      }
+      throw error;
+    }
 
     if (ignoreInactive && !ad.active) {
       continue;
@@ -190,6 +216,21 @@ export async function loadSelectedAds({
       }
       if (!shouldInclude) {
         continue;
+      }
+    }
+
+    if (enforceLengthLimits) {
+      try {
+        toAd(raw, config.adDefaults, { enforceLengthLimits: true });
+      } catch (error) {
+        if (!(error instanceof ValidationError)) {
+          throw error;
+        }
+        if (invalidAds === "skip") {
+          reportSkippedAd(relativePath, error.message);
+          continue;
+        }
+        throw new ValidationError(`${relativePath}: ${error.message}`);
       }
     }
 

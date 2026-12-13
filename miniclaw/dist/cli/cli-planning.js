@@ -60,6 +60,8 @@ export async function planCommand(parsed, { now = new Date() } = {}) {
         adFileOverrides: parsed.adFileOverrides,
         excludeAdsWithId,
         now,
+        // verify reports broken ads as an error; operations skip them with a warning.
+        invalidAds: parsed.command === "verify" ? "throw" : "skip",
         ...(parsed.saveDraft || parsed.fillOnly ? { ignoreInactive: false } : {}),
         // extend/delete never submit ad content, so title/description limits
         // cannot affect them.

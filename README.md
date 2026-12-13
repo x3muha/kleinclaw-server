@@ -403,8 +403,11 @@ closed when the matching miniclaw process times out, returns malformed
 structured output, or contradicts a successful status with a nonzero exit.
 It does not infer success from human log text or ad file changes.
 
-When the miniclaw config contains many ads, one invalid unrelated ad can make
-the runtime reject the whole run before it applies `--ads` filtering. To operate
+An invalid ad file (missing required fields, or a title/description over the
+publish limits) no longer blocks a run: operations skip it and report one
+`[warning] <path>: skipped, <reason>` line, and length limits are only checked
+for ads the run actually selects. `kleinanzeigen_verify` still fails on such
+files and names them. Extend and delete ignore length limits entirely. To operate
 on one known local ad, configure `adRoots`, use `kleinanzeigen_list_ads` to find
 it, then pass its relative `adDirectory` or `adPath` handle to `adDirectories`
 or `adConfigPaths` on commands that act on local ad inputs. A copyable payload
