@@ -1,0 +1,245 @@
+/*
+ * SPDX-FileCopyrightText: © Sebastian Thomschke and contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ * SPDX-ArtifactOfProjectHomePage: https://github.com/Second-Hand-Friends/kleinanzeigen-bot/
+ */
+import { isRecord } from "./value-guards.js";
+// 25 ads per page, same safety limit as the HTML overview
+const MAX_PAGE_LIMIT = 200;
+const SNIPPET_LIMIT = 500;
+export class PublishedAdsFetchIncompleteError extends Error {
+    constructor(message) {
+        super(message);
+        this.name = "PublishedAdsFetchIncompleteError";
+    }
+}
+function typeName(value) {
+    if (value === null) {
+        return "NoneType";
+    }
+    if (value === undefined) {
+        return "undefined";
+    }
+    if (Buffer.isBuffer(value)) {
+        return "bytes";
+    }
+    if (value instanceof Uint8Array) {
+        return "bytearray";
+    }
+    if (Array.isArray(value)) {
+        return "list";
+    }
+    if (typeof value === "object") {
+        return "dict";
+    }
+    return typeof value;
+}
+function truncate(text) {
+    return text.length > SNIPPET_LIMIT
+        ? `${text.slice(0, SNIPPET_LIMIT)}...`
+        : text;
+}
+function preview(value) {
+    return truncate(typeof value === "string" ? value : String(value));
+}
+function contentToString(content) {
+    if (content instanceof Uint8Array) {
+        return Buffer.from(content).toString("utf8");
+    }
+    if (typeof content === "string") {
+        return content;
+    }
+    return null;
+}
+function incomplete(strict, message) {
+    if (strict) {
+        throw new PublishedAdsFetchIncompleteError(message);
+    }
+}
+function jsonParseErrorMessage(error) {
+    return error instanceof Error ? error.message : String(error);
+}
+function coercePageNumber(value) {
+    if (value === null || value === undefined || typeof value === "boolean") {
+        return null;
+    }
+    if (typeof value === "number") {
+        return Number.isInteger(value) ? value : null;
+    }
+    if (typeof value !== "string") {
+        return null;
+    }
+    const trimmed = value.trim();
+    if (!/^[+-]?\d+$/.test(trimmed)) {
+        return null;
+    }
+    const parsed = Number.parseInt(trimmed, 10);
+    return Number.isSafeInteger(parsed) ? parsed : null;
+}
+export function publishedAdsPageUrl(rootUrl, page) {
+    return `${rootUrl}/m-meine-anzeigen-verwalten.json?sort=DEFAULT&pageNum=${page}`;
+}
+export async function fetchPublishedAds(webRequest, { rootUrl = "https://www.kleinanzeigen.de", strict = false, maxPageLimit = MAX_PAGE_LIMIT, } = {}) {
+    const ads = [];
+    let page = 1;
+    while (true) {
+        if (page > maxPageLimit) {
+            incomplete(strict, `Stopping pagination after ${maxPageLimit} pages to avoid infinite loop`);
+            break;
+        }
+        let response;
+        try {
+            response = await webRequest(publishedAdsPageUrl(rootUrl, page));
+        }
+        catch (error) {
+            const message = error instanceof Error ? error.message : String(error);
+            incomplete(strict, `Pagination request failed on page ${page}: ${message}`);
+            break;
+        }
+        if (!isRecord(response)) {
+            incomplete(strict, `Unexpected pagination response type on page ${page}: ${typeName(response)}`);
+            break;
+        }
+        const rawContent = response.content ?? "";
+        const content = contentToString(rawContent);
+        if (content === null) {
+            incomplete(strict, `Unexpected response content type on page ${page}: ${typeName(rawContent)}`);
+            break;
+        }
+        let jsonData;
+        try {
+            jsonData = JSON.parse(content);
+        }
+        catch (error) {
+            if (!content) {
+                incomplete(strict, `Empty JSON response content on page ${page}`);
+                break;
+            }
+            incomplete(strict, `Failed to parse JSON response on page ${page}: ` +
+                `${jsonParseErrorMessage(error)} (content: ${truncate(content)})`);
+            break;
+        }
+        if (!isRecord(jsonData)) {
+            incomplete(strict, `Unexpected JSON payload on page ${page} (content: ${truncate(content)})`);
+            break;
+        }
+        const pageAds = jsonData.ads ?? [];
+        if (!Array.isArray(pageAds)) {
+            incomplete(strict, `Unexpected 'ads' type on page ${page}: ` +
+                `${typeName(pageAds)} value: ${preview(pageAds)}`);
+            break;
+        }
+        const filteredPageAds = [];
+        let rejectedCount = 0;
+        let rejectedPreview = null;
+        for (const entry of pageAds) {
+            if (isRecord(entry) && "id" in entry && "state" in entry) {
+                filteredPageAds.push(entry);
+                continue;
+            }
+            rejectedCount += 1;
+            rejectedPreview ??= preview(entry);
+        }
+        if (rejectedCount > 0) {
+            incomplete(strict, `Filtered ${rejectedCount} malformed ad entries on page ${page} ` +
+                `(sample: ${rejectedPreview ?? "<none>"})`);
+        }
+        ads.push(...filteredPageAds);
+        const paging = jsonData.paging;
+        if (!isRecord(paging)) {
+            break;
+        }
+        const currentPageNum = coercePageNumber(paging.pageNum);
+        const totalPages = coercePageNumber(paging.last);
+        if (currentPageNum === null) {
+            incomplete(strict, `Invalid 'pageNum' in paging info: ${String(paging.pageNum)}, ` +
+                "stopping pagination");
+            break;
+        }
+        if (totalPages !== null && currentPageNum >= totalPages) {
+            break;
+        }
+        if (pageAds.length === 0) {
+            break;
+        }
+        const nextPage = coercePageNumber(paging.next);
+        if (nextPage === null) {
+            if (totalPages !== null) {
+                incomplete(strict, `Invalid 'next' page value in paging info: ${String(paging.next)}, ` +
+                    "stopping pagination");
+            }
+            else {
+                incomplete(strict, `No 'next' in paging on page ${page}, assuming last page`);
+            }
+            break;
+        }
+        page = nextPage;
+    }
+    return ads;
+}
+const RECOVERY_DELAYS_MS = [0, 1_000, 2_000, 4_000];
+function decodeHtmlEntities(value) {
+    return value
+        .replace(/&#(\d+);/g, (_match, code) => String.fromCodePoint(Number(code)))
+        .replace(/&quot;/g, "\"")
+        .replace(/&#39;|&apos;/g, "'")
+        .replace(/&lt;/g, "<")
+        .replace(/&gt;/g, ">")
+        .replace(/&amp;/g, "&");
+}
+// After a success page without an ad ID: the one exact-title ad that was not
+// published before the submit. Ambiguous or missing results return null.
+export async function recoverNewPublishedAdId(fetchAds, { knownIds, sleep, title, }) {
+    for (const delay of RECOVERY_DELAYS_MS) {
+        if (delay > 0) {
+            await sleep(delay);
+        }
+        let ads;
+        try {
+            ads = await fetchAds();
+        }
+        catch {
+            continue;
+        }
+        const candidates = new Set();
+        for (const ad of ads) {
+            const adTitle = typeof ad.title === "string" ? ad.title : null;
+            if (adTitle === null || (adTitle !== title && decodeHtmlEntities(adTitle) !== title)) {
+                continue;
+            }
+            const id = Number(ad.id);
+            if (Number.isSafeInteger(id) && !knownIds.has(id)) {
+                candidates.add(id);
+            }
+        }
+        if (candidates.size === 1) {
+            return [...candidates][0];
+        }
+        if (candidates.size > 1) {
+            return null;
+        }
+    }
+    return null;
+}
+/**
+ * The submitted ad in the own published ads: by its known ID, else the single
+ * exact-title ad that is not among `knownIds`. Ambiguous title matches give
+ * null, so a lookalike never confirms a publish.
+ */
+export function findSubmittedPublishedAd(ads, { adId, knownIds, title, }) {
+    if (adId !== null) {
+        return ads.some((ad) => String(ad.id) === String(adId)) ? adId : null;
+    }
+    const candidates = new Set();
+    for (const ad of ads) {
+        const adTitle = typeof ad.title === "string" ? ad.title : null;
+        if (adTitle === null || (adTitle !== title && decodeHtmlEntities(adTitle) !== title)) {
+            continue;
+        }
+        const id = Number(ad.id);
+        if (Number.isSafeInteger(id) && !knownIds.has(id)) {
+            candidates.add(id);
+        }
+    }
+    return candidates.size === 1 ? [...candidates][0] : null;
+}

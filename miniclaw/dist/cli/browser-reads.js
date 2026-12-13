@@ -1,0 +1,216 @@
+/*
+ * SPDX-FileCopyrightText: © KleinClaw contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+import path from "node:path";
+import { getLoginState, NeedsLoginError } from "../auth.js";
+import { createBrowserSession } from "../browser-session.js";
+import { loadConfigFile, loadDataFile } from "../io.js";
+import { buildMarketSearchUrl, MARKET_SEARCH_EXTRACT_JS, summarizeMarketPrices, toMarketListings, } from "../market-research.js";
+import { MESSAGEBOX_JS, normalizeMessageboxRequest, normalizeMessageboxSendRequest, } from "../messagebox.js";
+import { errorMessage } from "../value-guards.js";
+/** Machine-readable result line on stdout; everything else goes to stderr. */
+export const RESULT_MARKER = "KLEINCLAW_RESULT ";
+const ROOT_URL = "https://www.kleinanzeigen.de";
+const MAX_SEARCH_PAGES = 3;
+const PAGE_TIMEOUT_MS = 30000;
+export async function assertBoundMessageSession(page, credentials) {
+    if (credentials.mode !== "manual" || !credentials.expectedAccountSha256)
+        throw new NeedsLoginError();
+    const controller = { webExecute: (script) => page.evaluate(script) };
+    if (!(await getLoginState(controller, credentials, { captureSelectorDiagnostics: false })).isLoggedIn) {
+        throw new NeedsLoginError();
+    }
+}
+async function openLiveReadSession(parsed, workspace) {
+    const config = await loadConfigFile(parsed.configPath);
+    const needsAccount = parsed.command === "messages" || parsed.command === "send-message";
+    if (needsAccount && (config.login.mode !== "manual" || !config.login.expectedAccountSha256))
+        throw new NeedsLoginError();
+    const session = await createBrowserSession(config, {
+        allowLiveBrowser: parsed.allowLiveBrowser,
+        cwd: path.dirname(parsed.configPath),
+        defaultUserDataDir: workspace?.browserProfileDir ?? null,
+        timeout: PAGE_TIMEOUT_MS / 1000,
+    });
+    // A tab of our own keeps the user's tabs untouched; closing the session
+    // closes only tabs miniclaw opened.
+    try {
+        const page = session.page;
+        if (needsAccount) {
+            await page.goto(ROOT_URL, { timeout: PAGE_TIMEOUT_MS, waitUntil: "domcontentloaded" });
+            await assertBoundMessageSession(page, config.login);
+        }
+        return { page, close: () => session.close() };
+    }
+    catch (error) {
+        await session.close();
+        throw error;
+    }
+}
+function printResult(result) {
+    console.log(`${RESULT_MARKER}${JSON.stringify(result)}`);
+}
+function sleep(ms) {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+}
+async function withReadSession(parsed, workspace, openSession, task) {
+    if (!parsed.allowLiveBrowser) {
+        console.error(`${parsed.command} reads Kleinanzeigen in the browser; rerun with --allow-live-browser.`);
+        return 2;
+    }
+    let session;
+    try {
+        session = await openSession(parsed, workspace);
+        const result = await task(session.page);
+        printResult(result);
+        const status = result?.status;
+        return status === "error" || status === "refused" || status === "not_logged_in" ? 1 : 0;
+    }
+    catch (error) {
+        if (error instanceof NeedsLoginError) {
+            printResult({ status: "needs_login" });
+        }
+        else {
+            console.error(`${parsed.command} failed: ${errorMessage(error)}`);
+        }
+        return 1;
+    }
+    finally {
+        await session?.close().catch(() => undefined);
+    }
+}
+export async function runMarketSearch(parsed, workspace, openSession = openLiveReadSession) {
+    const options = parsed.read ?? {};
+    if (options.text !== undefined || options.markRead)
+        throw new Error("market-search cannot send messages or mark read");
+    const query = options.query?.trim() ?? "";
+    if (!query || query.length > 100) {
+        console.error("market-search needs --query");
+        return 2;
+    }
+    const pages = options.pages ?? 1;
+    if (!Number.isInteger(pages) || pages < 1 || pages > MAX_SEARCH_PAGES) {
+        throw new Error("pages must be from 1 to 3");
+    }
+    buildMarketSearchUrl({ query, categoryId: options.categoryId, minPrice: options.minPrice, maxPrice: options.maxPrice });
+    return await withReadSession(parsed, workspace, openSession, async (page) => {
+        const results = [];
+        const urls = [];
+        for (let pageNumber = 1; pageNumber <= pages; pageNumber += 1) {
+            const url = buildMarketSearchUrl({
+                query,
+                categoryId: options.categoryId ?? null,
+                minPrice: options.minPrice ?? null,
+                maxPrice: options.maxPrice ?? null,
+                page: pageNumber,
+            }, ROOT_URL);
+            if (pageNumber > 1) {
+                // Read like a person would, not as fast as possible.
+                await sleep(1500 + Math.floor(Math.random() * 1500));
+            }
+            await page.goto(url, { timeout: PAGE_TIMEOUT_MS, waitUntil: "load" });
+            if (!KLEINANZEIGEN_PAGE.test(page.url)) {
+                throw new Error("search redirected away from Kleinanzeigen; review the browser manually");
+            }
+            urls.push(url);
+            const result = await page.evaluate(MARKET_SEARCH_EXTRACT_JS);
+            results.push(result);
+            if (result.noResults || result.listings.length < 25) {
+                break;
+            }
+        }
+        const listings = toMarketListings(results);
+        return {
+            query,
+            categoryId: options.categoryId ?? null,
+            minPrice: options.minPrice ?? null,
+            maxPrice: options.maxPrice ?? null,
+            pagesRead: results.length,
+            urls,
+            summary: results[0]?.summary ?? "",
+            source: results.find((result) => result.source !== "none")?.source ?? "none",
+            noResults: results[0]?.noResults ?? false,
+            stats: summarizeMarketPrices(listings),
+            listings,
+        };
+    });
+}
+export async function runMessages(parsed, workspace, openSession = openLiveReadSession) {
+    if (parsed.read?.text !== undefined || parsed.read?.markRead) {
+        throw new Error("messages is read-only; use explicitly confirmed send-message for replies");
+    }
+    let request;
+    try {
+        request = normalizeMessageboxRequest({
+            conversationId: parsed.read?.conversationId ?? null,
+            limit: parsed.read?.limit,
+            includeBuyerConversations: parsed.read?.includeBuyerConversations,
+        });
+    }
+    catch (error) {
+        console.error(errorMessage(error));
+        return 2;
+    }
+    return await withReadSession(parsed, workspace, openSession, async (page) => {
+        // Any www.kleinanzeigen.de page works; this one is small and needs a session.
+        await page.goto(`${ROOT_URL}/m-nachrichten.html`, {
+            timeout: PAGE_TIMEOUT_MS,
+            waitUntil: "domcontentloaded",
+        });
+        if (!KLEINANZEIGEN_PAGE.test(page.url)) {
+            return { status: "not_logged_in" };
+        }
+        return await page.evaluate(MESSAGEBOX_JS, request);
+    });
+}
+const KLEINANZEIGEN_PAGE = /^https:\/\/(www\.)?kleinanzeigen\.de\//;
+/** Sends one reply after re-checking the conversation in the page. */
+export async function runSendMessage(parsed, workspace, openSession = openLiveReadSession) {
+    if (parsed.confirm !== true) {
+        console.error("send-message requires --confirm after explicit user confirmation");
+        return 2;
+    }
+    let request;
+    try {
+        if (parsed.adFileOverrides.length !== 1) {
+            throw new Error("send-message requires exactly one --ad-file for a managed local ad");
+        }
+        const raw = await loadDataFile(parsed.adFileOverrides[0]);
+        if (!raw || typeof raw !== "object" || String(raw.id ?? "") !== parsed.read?.adId) {
+            throw new Error("ad id does not match the selected local ad");
+        }
+        if (raw.sold === true)
+            throw new Error("selected local ad is sold");
+        const negotiation = raw.negotiation;
+        const configuredFloor = negotiation?.min_price ?? negotiation?.minPrice;
+        const localFloorValue = configuredFloor ?? (raw.price_type === "GIVE_AWAY" ? null : raw.price);
+        const localFloor = localFloorValue == null ? null : Number(localFloorValue);
+        if (localFloor !== null && (!Number.isFinite(localFloor) || localFloor < 0)) {
+            throw new Error("invalid local minimum price");
+        }
+        const floor = Math.max(localFloor ?? 0, parsed.read?.minPrice ?? 0);
+        request = normalizeMessageboxSendRequest({
+            conversationId: parsed.read?.conversationId ?? "",
+            text: parsed.read?.text ?? "",
+            afterMessageId: parsed.read?.afterMessageId ?? "",
+            expectedAdId: parsed.read?.adId ?? "",
+            minPrice: floor || null,
+            markRead: parsed.read?.markRead === true,
+        });
+    }
+    catch (error) {
+        console.error(errorMessage(error));
+        return 2;
+    }
+    return await withReadSession(parsed, workspace, openSession, async (page) => {
+        await page.goto(`${ROOT_URL}/m-nachrichten.html`, {
+            timeout: PAGE_TIMEOUT_MS,
+            waitUntil: "domcontentloaded",
+        });
+        if (!KLEINANZEIGEN_PAGE.test(page.url)) {
+            return { status: "not_logged_in" };
+        }
+        return await page.evaluate(MESSAGEBOX_JS, request);
+    });
+}

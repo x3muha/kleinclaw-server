@@ -1,0 +1,7 @@
+# Allowlist: never send operator profiles or secrets to a Docker daemon.
+*
+!Dockerfile
+!browser_safety.py
+!entrypoint.sh
+!smoke-about-blank.sh
+!.dockerignore

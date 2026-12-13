@@ -1,0 +1,19 @@
+name: manual-local-equivalent-checks
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    # Deliberately disabled pending operator review and repo-specific runner registration.
+    if: ${{ false }}
+    runs-on: [self-hosted, Linux, X64, kleinclaw-server]
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run build
+      - run: npm run test:built
+      - run: npm run package:check:built

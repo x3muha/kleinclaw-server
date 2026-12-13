@@ -1,0 +1,22 @@
+lcov.info
+node_modules/
+reports/
+TODO/
+RELEASE_CHECKLIST.md
+
+assets/psc
+
+# Local planning notes, not package or repo material.
+specs/
+
+# Local VM test scratch space and unpublished agent skills.
+tmp/
+skills/local/
+.local/
+**/kleinclaw-vm-drive/
+
+# Operator-only browser runtime state; never source material.
+server/browser/profile/
+server/browser/secrets/
+server/browser/data/
+server/browser/.env

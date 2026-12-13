@@ -1,0 +1,109 @@
+{
+  "id": "kleinclaw",
+  "name": "KleinClaw",
+  "description": "Kleinanzeigen tools that can change live listings, edit local browser settings, and run the embedded miniclaw browser runtime with redacted output.",
+  "version": "0.3.0",
+  "activation": {
+    "onStartup": true
+  },
+  "reload": {
+    "turnHandover": true
+  },
+  "skills": [
+    "./skills"
+  ],
+  "contracts": {
+    "tools": [
+      "kleinanzeigen_status",
+      "kleinanzeigen_list_ads",
+      "kleinanzeigen_ad_schema",
+      "kleinanzeigen_read_ad",
+      "kleinanzeigen_images_list",
+      "kleinanzeigen_config_init",
+      "kleinanzeigen_browser_status",
+      "kleinanzeigen_browser_check",
+      "kleinanzeigen_browser_configure",
+      "kleinanzeigen_draft_ad",
+      "kleinanzeigen_set_ad_active",
+      "kleinanzeigen_verify",
+      "kleinanzeigen_publish",
+      "kleinanzeigen_update",
+      "kleinanzeigen_delete",
+      "kleinanzeigen_download",
+      "kleinanzeigen_extend",
+      "kleinanzeigen_market_search",
+      "kleinanzeigen_messages",
+      "kleinanzeigen_send_message",
+      "kleinanzeigen_assign_internal_ids",
+      "kleinanzeigen_find_ad",
+      "kleinanzeigen_set_ad_images",
+      "kleinanzeigen_compare_ad_snapshot"
+    ]
+  },
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "workingDirectory": {
+        "type": "string",
+        "description": "Directory where miniclaw should find config.yaml when no config path is set."
+      },
+      "configPath": {
+        "type": "string",
+        "description": "Optional path to the miniclaw config. Tool output redacts this path."
+      },
+      "adRoots": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "Trusted roots for adConfigPaths and adDirectories scoped operations."
+      },
+      "workspaceMode": {
+        "type": "string",
+        "enum": [
+          "portable",
+          "xdg"
+        ],
+        "default": "portable",
+        "description": "miniclaw workspace mode. Defaults to portable."
+      },
+      "timeoutMs": {
+        "type": "integer",
+        "minimum": 1000,
+        "maximum": 600000,
+        "description": "Time budget for one miniclaw command. For live publish/update/delete/download/extend runs this is the budget per step without progress (idle timeout, plus manualActionTimeoutSeconds); the whole run is bounded by maxRunMs."
+      },
+      "maxRunMs": {
+        "type": "integer",
+        "minimum": 60000,
+        "maximum": 86400000,
+        "default": 7200000,
+        "description": "Upper safety limit for one live publish/update/delete/download/extend run that reports progress per ad. Defaults to 2 hours."
+      },
+      "manualActionTimeoutSeconds": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 1800,
+        "default": 300,
+        "description": "Seconds a live browser run waits for you to solve a captcha or device verification in the browser window. 0 stops at once."
+      },
+      "maxOutputChars": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 20000,
+        "description": "Maximum sanitized stdout or stderr characters returned by the tool."
+      },
+      "approvalMode": {
+        "type": "string",
+        "enum": [
+          "all",
+          "mutating",
+          "none"
+        ],
+        "default": "all",
+        "description": "Approval mode for tool runs. Use all for every tool, mutating for side-effect tools only, or none to rely on tool-level confirm gates."
+      }
+    }
+  }
+}
