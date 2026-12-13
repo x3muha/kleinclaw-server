@@ -75,6 +75,59 @@ describe("miniclaw ad overview navigation", () => {
     ]);
   });
 
+  it("pages on when the next button was not enabled at the first check (live 2026-12-13)", async () => {
+    const events = [];
+    let nextChecks = 0;
+    const button = (enabled) => ({
+      async getAttribute(name) {
+        if (name === "aria-disabled") return enabled ? "false" : "true";
+        return enabled ? null : "";
+      },
+      async click() { events.push("click-next"); },
+    });
+    const controller = {
+      async webFind() { return {}; },
+      async webFindAll() {
+        nextChecks += 1;
+        // First (initial) check: still hydrating, disabled. Later: enabled.
+        return [button(nextChecks > 1)];
+      },
+      async webOpen() {},
+      async webScrollPageDown() {},
+      async webSleep() {},
+    };
+
+    const done = await navigatePaginatedAdOverview(
+      controller,
+      "https://www.kleinanzeigen.de/m-meine-anzeigen.html",
+      async (pageNumber) => {
+        events.push(`action:${pageNumber}`);
+        return pageNumber === 2;
+      },
+    );
+
+    assert.equal(done, true);
+    assert.deepEqual(events, ["action:1", "click-next", "action:2"]);
+  });
+
+  it("stops on a single page without an enabled next button", async () => {
+    const events = [];
+    const controller = {
+      async webFind() { return {}; },
+      async webFindAll() { events.push("find-next"); return []; },
+      async webOpen() {},
+      async webScrollPageDown() {},
+      async webSleep() {},
+    };
+    const done = await navigatePaginatedAdOverview(
+      controller,
+      "https://www.kleinanzeigen.de/m-meine-anzeigen.html",
+      async () => { events.push("action"); return false; },
+    );
+    assert.equal(done, false);
+    assert.deepEqual(events, ["find-next", "action", "find-next"]);
+  });
+
   it("continues overview actions after scroll timeouts", async () => {
     const events = [];
     const controller = {

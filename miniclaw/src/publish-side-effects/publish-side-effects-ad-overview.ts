@@ -114,8 +114,12 @@ export async function navigatePaginatedAdOverview(
       throw error;
     }
 
+    // The initial check is only a hint: the "Nächste" button can still be
+    // disabled while the list hydrates (live 2026-12-13: an ad on page 2 was
+    // never reached and reported "not extended"). Always look again before
+    // giving up; without an enabled button the loop ends below.
     if (!multiPage) {
-      break;
+      await controller.webSleep(1000, 1500);
     }
 
     try {

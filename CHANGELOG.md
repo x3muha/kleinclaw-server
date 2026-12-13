@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- own ads overview: paging no longer depends on the first "Nächste" check.
+  While the list hydrates the button can still be disabled, so ads on later
+  pages were never reached (live 2026-12-13: an ad on page 2 expiring the
+  next day was reported "not extended"). The next button is looked up again
+  after each page
 - extend/delete: title and description length limits no longer apply. Both
   never submit ad content; a downloaded 77-char title stopped
   `extend --ads=all` before anything ran (live 2026-12-13). Publish and update
