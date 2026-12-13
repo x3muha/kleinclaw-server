@@ -59,6 +59,17 @@ it("invalid send transport is uncertain, sanitized and explicitly non-retryable"
   assert.equal(JSON.stringify(result).includes(tmp), false);
 });
 
+it("no tool schema uses top-level combinators that bridges drop", async () => {
+  const tools = createKleinanzeigenTools({configPath: "/nonexistent/config.yaml", adRoots: []});
+  assert.ok(tools.length > 10);
+  for (const tool of tools) {
+    assert.equal(tool.parameters.type, "object", tool.name);
+    for (const key of ["oneOf", "anyOf", "allOf", "not"]) {
+      assert.equal(tool.parameters[key], undefined, `${tool.name} has top-level ${key}`);
+    }
+  }
+});
+
 it("delete schema and runner retain exactly scoped internal-ID support", async t => {
   const tmp = await fs.mkdtemp(path.join(os.tmpdir(), "kleinclaw-id-delete-fixture-"));
   t.after(() => fs.rm(tmp, {recursive: true, force: true}));
@@ -71,7 +82,9 @@ it("delete schema and runner retain exactly scoped internal-ID support", async t
   }});
   const tool = tools.find(t => t.name === "kleinanzeigen_delete");
   assert.deepEqual(tool.parameters.required, ["confirm"]);
-  assert.deepEqual(tool.parameters.oneOf, [{required: ["adIds"]}, {required: ["internalIds"]}]);
+  // A top-level combinator made bridges drop the schema (live 2026-12-13).
+  for (const key of ["oneOf", "anyOf", "allOf", "not"]) assert.equal(tool.parameters[key], undefined);
+  assert.ok(tool.parameters.properties.adIds && tool.parameters.properties.internalIds && tool.parameters.properties.confirm);
   const result = JSON.parse((await tool.execute("fixture", {confirm: true, internalIds: [7]})).content[0].text);
   assert.equal(result.ok, true); assert.equal(calls.length, 1);
   assert.ok(calls[0].includes("--ads=3210987654"));

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- delete: the tool schema no longer has a top-level `oneOf`. OpenClaw's tool
+  bridge dropped the whole schema, so every delete call arrived without
+  arguments and failed with "confirm must be true" (live 2026-12-13). The
+  runner still rejects calls without `adIds`/`internalIds` and mixed IDs; a
+  test now forbids top-level combinators in all tool schemas
 - update: the confirmation page reached by updates
   (`/p-anzeige-aufgeben-bestaetigung.html?adId=<id>&uuid=...&edited=true`,
   live 2026-12-13) confirms an update when the ID matches the submitted ad;

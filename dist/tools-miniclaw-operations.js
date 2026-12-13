@@ -63,12 +63,15 @@ export function createMiniclawOperationTools(config) {
         }),
         operationTool(config, {
             label: "Delete",
-            description: "Delete explicitly selected Kleinanzeigen ads via miniclaw after confirmation.",
+            description: "Delete explicitly selected Kleinanzeigen ads via miniclaw after " +
+                "confirmation. Requires either adIds or internalIds (never both); " +
+                "a call without IDs is rejected.",
             operation: "delete",
-            parameters: {
-                ...adOperationSchema({}, ["confirm"]),
-                oneOf: [{ required: ["adIds"] }, { required: ["internalIds"] }],
-            },
+            // No top-level oneOf/anyOf/allOf: tool bridges that cannot map them
+            // drop the whole schema, so the call arrives without arguments (live
+            // 2026-12-13: delete always failed with "confirm must be true"). The
+            // runner rejects calls without IDs and mixed ID kinds.
+            parameters: adOperationSchema({}, ["confirm"]),
         }),
         operationTool(config, {
             label: "Download",
