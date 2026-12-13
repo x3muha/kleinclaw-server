@@ -14,7 +14,7 @@ export interface PublishResultPageSnapshot {
     pageType?: unknown;
     referrer?: unknown;
 }
-export type PublishResultSignal = "ad-page" | "confirmation-url" | "review-status" | "my-ads-redirect" | "page-type" | "success-page" | "success-text" | "update-success-page";
+export type PublishResultSignal = "ad-page" | "confirmation-url" | "review-status" | "my-ads-redirect" | "page-type" | "success-page" | "success-text" | "update-confirmation-url" | "update-success-page";
 /** What was submitted: a new ad (publish) or changes to an existing ad. */
 export type PublishResultMode = "publish" | "update";
 /**

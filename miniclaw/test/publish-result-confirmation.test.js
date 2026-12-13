@@ -268,9 +268,35 @@ describe("update result confirmation (live 2026-12-13)", () => {
     assert.equal(publishResultSignal(page(EDIT_REFERRER), { adId: LIVE_ID }), null);
   });
 
+  it("accepts the live update confirmation URL only for the submitted ID", () => {
+    // Exact page reached by the live update of 2026-12-13.
+    const live = `${ROOT}/p-anzeige-aufgeben-bestaetigung.html?adId=${LIVE_ID}` +
+      "&uuid=01a26eb4-9f33-722b-aeac-bdc705dc8dc4&edited=true";
+    const opts = { adId: LIVE_ID, mode: "update" };
+    assert.equal(publishResultSignal(snap(live), opts), "update-confirmation-url");
+    assert.equal(publishResultSignal(snap(live), { adId: 1, mode: "update" }), null);
+    assert.equal(publishResultSignal(snap(live), { adId: null, mode: "update" }), null);
+    assert.equal(
+      publishResultSignal(snap(`${ROOT}/p-anzeige-aufgeben-bestaetigung.html?adId=${LIVE_ID}&adId=1`), opts),
+      null,
+    );
+    assert.equal(publishResultSignal(snap(live.replace(ROOT, "https://evil.example")), opts), null);
+  });
+
+  it("succeeds at once on the live update confirmation page", async () => {
+    const { controller } = fakeController(snap(
+      `${ROOT}/p-anzeige-aufgeben-bestaetigung.html?adId=${LIVE_ID}&uuid=01a26eb4&edited=true`,
+    ));
+    const outcome = await waitForPublishingResult(controller, {
+      ...updateBase,
+      previousTitle: updateBase.title,
+      fetchAds: async () => assert.fail("list not needed"),
+    });
+    assert.deepEqual(outcome, { confirmedBy: "update-confirmation-url", adId: LIVE_ID });
+  });
+
   it("does not accept publish pages or generic success texts for an update", () => {
     const opts = { adId: LIVE_ID, mode: "update" };
-    assert.equal(publishResultSignal(snap(`${ROOT}/p-anzeige-aufgeben-bestaetigung.html?adId=${LIVE_ID}`), opts), null);
     assert.equal(publishResultSignal(snap(`${ROOT}/x.html`, { headings: ["Geschafft!"], manageAdsControl: true }), opts), null);
     assert.equal(publishResultSignal(snap(`${ROOT}/x.html`, { headings: ["Anzeige ist online"] }), opts), null);
     assert.equal(publishResultSignal(snap(`${ROOT}/x.html`, { pageType: "PostAdSuccess" }), opts), null);

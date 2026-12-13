@@ -447,6 +447,7 @@ export type PublishResultSignal =
   | "page-type"
   | "success-page"
   | "success-text"
+  | "update-confirmation-url"
   | "update-success-page";
 
 /** What was submitted: a new ad (publish) or changes to an existing ad. */
@@ -495,9 +496,17 @@ export function publishResultSignal(
     return "review-status";
   }
   if (mode === "update") {
-    // An update only counts by its own success page or a navigation away from
-    // the edit form to the submitted ad or the own ads. Publish pages and
-    // generic success texts do not prove that changes were saved.
+    // An update only counts by the confirmation page of the submitted ad
+    // (live 2026-12-13: /p-anzeige-aufgeben-bestaetigung.html?adId=<id>
+    // &uuid=...&edited=true), the older EditAdSuccess page, or a navigation
+    // away from the edit form to the submitted ad or the own ads. Generic
+    // success texts do not prove that changes were saved.
+    if (adId !== null && url.pathname === CONFIRMATION_PATH) {
+      const ids = url.searchParams.getAll("adId");
+      if (ids.length === 1 && /^\d+$/.test(ids[0]!) && Number(ids[0]) === adId) {
+        return "update-confirmation-url";
+      }
+    }
     if (isEditAdSuccess(snapshot.pageType, snapshot.referrer, rootUrl, adId)) {
       return "update-success-page";
     }

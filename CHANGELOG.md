@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- update: the confirmation page reached by updates
+  (`/p-anzeige-aufgeben-bestaetigung.html?adId=<id>&uuid=...&edited=true`,
+  live 2026-12-13) confirms an update when the ID matches the submitted ad;
+  the previous fix only accepted the no longer shown `EditAdSuccess` page and
+  left successful updates `uncertain`
 - update: the own ads list no longer confirms an update by itself (an
   existing ad is always listed). An update counts as saved on the
   `EditAdSuccess` page reached from the edit page of the submitted ad, a
