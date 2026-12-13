@@ -76,6 +76,11 @@ export async function planCommand(
     excludeAdsWithId,
     now,
     ...(parsed.saveDraft || parsed.fillOnly ? { ignoreInactive: false } : {}),
+    // extend/delete never submit ad content, so title/description limits
+    // cannot affect them.
+    ...(parsed.command === "extend" || parsed.command === "delete"
+      ? { enforceLengthLimits: false }
+      : {}),
   });
   if (parsed.saveDraft) {
     assertSaveDraftAds(ads);

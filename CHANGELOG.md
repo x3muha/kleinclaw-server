@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- extend/delete: title and description length limits no longer apply. Both
+  never submit ad content; a downloaded 77-char title stopped
+  `extend --ads=all` before anything ran (live 2026-12-13). Publish and update
+  still reject ads over the limits
 - delete: the tool schema no longer has a top-level `oneOf`. OpenClaw's tool
   bridge dropped the whole schema, so every delete call arrived without
   arguments and failed with "confirm must be true" (live 2026-12-13). The
