@@ -106,13 +106,22 @@ it("structured needs_login reaches the host as a human-action boundary", async t
   assert.match(result.userActionHint, /log in manually/);
 });
 
-it("CI cannot auto-run or use a hosted runner; publishing remains private", async () => {
-  const files = await fs.readdir(".github/workflows");
-  assert.deepEqual(files, ["ci.yml"]);
-  const text = await fs.readFile(".github/workflows/ci.yml", "utf8"), workflow = parse(text);
-  assert.deepEqual(Object.keys(workflow.on), ["workflow_dispatch"]);
-  assert.equal(workflow.jobs.test.if, "${{ false }}");
-  assert.deepEqual(workflow.jobs.test["runs-on"], ["self-hosted", "Linux", "X64", "kleinclaw-server"]);
-  assert.equal(text.includes("ubuntu-latest"), false);
+it("workflows run only on GitHub-hosted runners; releases only from version tags (owner decision 2026-12-20)", async () => {
+  const files = (await fs.readdir(".github/workflows")).sort();
+  assert.deepEqual(files, ["ci.yml", "release.yml"]);
+  for (const file of files) {
+    const text = await fs.readFile(`.github/workflows/${file}`, "utf8"), workflow = parse(text);
+    // The repository is public: untrusted code must never reach our server.
+    assert.equal(text.includes("self-hosted"), false, file);
+    assert.equal("pull_request_target" in workflow.on, false, file);
+    for (const job of Object.values(workflow.jobs)) assert.equal(job["runs-on"], "ubuntu-latest", file);
+  }
+  const ci = parse(await fs.readFile(".github/workflows/ci.yml", "utf8"));
+  assert.deepEqual(ci.permissions, {contents: "read"});
+  const release = parse(await fs.readFile(".github/workflows/release.yml", "utf8"));
+  assert.deepEqual(Object.keys(release.on), ["push"]);
+  assert.deepEqual(release.on.push, {tags: ["v*.*.*"]});
+  assert.deepEqual(release.permissions, {contents: "write"});
+  // GitHub release asset only, never an npm publish.
   assert.equal(JSON.parse(await fs.readFile("package.json", "utf8")).private, true);
 });

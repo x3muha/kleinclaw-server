@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 1.0.0 - 2026-12-20
+
+First release of the KleinClaw Server fork (x3muha/kleinclaw-server), based on
+KleinClaw 0.3.0. Server use with an attached browser, verified live on
+kleinanzeigen.de: download, publish, update, delete, extend, messages.
+
 - download: the owner view prefixes the title with a status label
   (`<span>Reserviert •</span>…`, "Gelöscht •"); downloads now read only the
   heading's own text and strip known labels, so saved titles are the real

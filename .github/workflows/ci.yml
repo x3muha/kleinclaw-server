@@ -1,6 +1,12 @@
-name: manual-local-equivalent-checks
+name: ci
 
+# GitHub-hosted runners only: this repository is public, so untrusted pull
+# requests must never run on our own server.
 on:
+  pull_request:
+  push:
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
@@ -8,12 +14,18 @@ permissions:
 
 jobs:
   test:
-    # Deliberately disabled pending operator review and repo-specific runner registration.
-    if: ${{ false }}
-    runs-on: [self-hosted, Linux, X64, kleinclaw-server]
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
       - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run lint
       - run: npm run build
+      - run: npm run generated:check
       - run: npm run test:built
       - run: npm run package:check:built
+      - run: npm pack --dry-run --ignore-scripts

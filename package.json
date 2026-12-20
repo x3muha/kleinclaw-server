@@ -1,7 +1,7 @@
 {
   "name": "kleinclaw",
   "private": true,
-  "version": "0.3.0",
+  "version": "1.0.0",
   "description": "Kleinanzeigen tools that can change live listings and run miniclaw with redacted output",
   "license": "AGPL-3.0-or-later",
   "repository": {

@@ -1,0 +1,61 @@
+name: release
+
+# Push a tag vX.Y.Z (matching package.json) to build, test and publish a
+# GitHub release with the installable plugin package attached:
+#   openclaw plugins install npm-pack:./kleinclaw-server-X.Y.Z.tgz
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: tag matches package version
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          if [ "v${version}" != "${GITHUB_REF_NAME}" ]; then
+            echo "::error::tag ${GITHUB_REF_NAME} does not match package.json version ${version}"
+            exit 1
+          fi
+          echo "VERSION=${version}" >> "$GITHUB_ENV"
+
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run lint
+      - run: npm run build
+      - run: npm run generated:check
+      - run: npm run test:built
+      - run: npm run package:check:built
+
+      - name: pack plugin
+        run: |
+          file="$(npm pack --ignore-scripts --silent | tail -n 1)"
+          mv "$file" "kleinclaw-server-${VERSION}.tgz"
+          sha256sum "kleinclaw-server-${VERSION}.tgz" > "kleinclaw-server-${VERSION}.tgz.sha256"
+
+      - name: release notes from CHANGELOG
+        run: node scripts/release-notes.mjs "${VERSION}" > release-notes.md
+
+      - name: publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" \
+            --title "KleinClaw Server ${VERSION}" \
+            --notes-file release-notes.md \
+            "kleinclaw-server-${VERSION}.tgz" \
+            "kleinclaw-server-${VERSION}.tgz.sha256"
