@@ -2,8 +2,6 @@
 
 Community fork of [KleinClaw](https://github.com/ilyaZar/kleinclaw) by Ilya Zarubin, based on upstream v0.3.0, with selected features ported from the [denrzh](https://github.com/denrzh/kleinclaw) and [exashox](https://github.com/exashox/kleinclaw) forks and additions for running on a server. `miniclaw` derives from the Second-Hand-Friends automation project (see NOTICE.md). Credits and license details: [NOTICE.md](NOTICE.md). Licensed under AGPL-3.0-or-later.
 
-Upstream badges below describe the upstream project, not this fork.
-
 Server additions:
 - `kleinanzeigen_publish` with `saveDraft:true`: stores a site draft only after positive trusted-page confirmation; ambiguous outcomes require manual reconciliation.
 - `kleinanzeigen_publish` with `fillOnly:true`: fills exactly one new ad in an already-connected browser, retains only its newly owned tab for human review, never submits/saves/deletes or updates publication metadata. Requires `confirm:true`; mutually exclusive with `saveDraft`.
@@ -15,15 +13,14 @@ Server additions:
 - `kleinanzeigen_set_ad_images`: explicit image order and byte fingerprints without moving/deleting files.
 - `kleinanzeigen_compare_ad_snapshot`: **offline** comparison against a supplied downloaded snapshot; not live sync or automatic apply.
 
-Server safety: default approval remains `all`; “Always allow” never persists an approval downgrade. Manual session auth never falls back to password entry; an absent session requires private human login. Isolated browser scaffolding preserves Chromium sandbox and non-root defaults; no-sandbox is only a deliberate warned container opt-in, never a host change. There is **no implemented watchlist or scheduled monitoring**. Build/test evidence is local and mock-based, not live site compatibility or production readiness. CI is manual and disabled pending review and an eligible self-hosted runner; no hosted runner is used.
+Server safety: default approval remains `all`; “Always allow” never persists an approval downgrade. Manual session auth never falls back to password entry; an absent session requires private human login. Isolated browser scaffolding preserves Chromium sandbox and non-root defaults; no-sandbox is only a deliberate warned container opt-in, never a host change. There is **no implemented watchlist or scheduled monitoring**. CI runs on GitHub-hosted runners for every push and pull request; tagged versions are released automatically (see [Releases](#releases)). The main workflows (download, publish, update, delete, extend, messages) were verified live on kleinanzeigen.de in December 2026; site changes can still break them.
 
 <p align="center">
-  <a href="https://github.com/ilyaZar/kleinclaw/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/ilyaZar/kleinclaw/ci.yml?branch=main&style=flat-square&logo=github&logoColor=white&label=CI&labelColor=2a7e3b&color=1b5e2a"></a>
-  <a href="https://codecov.io/gh/ilyaZar/kleinclaw"><img alt="coverage" src="https://img.shields.io/codecov/c/github/ilyaZar/kleinclaw/main?style=flat-square&logo=codecov&logoColor=white&labelColor=6b3fa0&color=4b2d73"></a>
-  <a href="https://github.com/ilyaZar/kleinclaw/blob/main/package.json"><img alt="version" src="https://img.shields.io/github/package-json/v/ilyaZar/kleinclaw?style=flat-square&label=version&labelColor=4a999d&color=346c6e"></a>
+  <a href="https://github.com/x3muha/kleinclaw-server/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/x3muha/kleinclaw-server/ci.yml?branch=main&style=flat-square&logo=github&logoColor=white&label=CI&labelColor=2a7e3b&color=1b5e2a"></a>
+  <a href="https://github.com/x3muha/kleinclaw-server/releases/latest"><img alt="release" src="https://img.shields.io/github/v/release/x3muha/kleinclaw-server?style=flat-square&label=release&labelColor=4a999d&color=346c6e"></a>
   <a href="https://docs.openclaw.ai/tools/clawhub"><img alt="OpenClaw code plugin" src="https://img.shields.io/badge/OpenClaw-code%20plugin-b83232?style=flat-square&labelColor=111111"></a>
   <a href="https://nodejs.org"><img alt="TypeScript Node 22+" src="https://img.shields.io/badge/TypeScript-Node%2022%2B-264a6e?style=flat-square&logo=typescript&logoColor=ffffff&labelColor=3178c6"></a>
-  <a href="https://github.com/ilyaZar/kleinclaw/blob/main/LICENSE"><img alt="license" src="https://img.shields.io/github/license/ilyaZar/kleinclaw?style=flat-square&labelColor=629944&color=446a30"></a>
+  <a href="https://github.com/x3muha/kleinclaw-server/blob/main/LICENSE"><img alt="license" src="https://img.shields.io/github/license/x3muha/kleinclaw-server?style=flat-square&labelColor=629944&color=446a30"></a>
 </p>
 
 <p align="center">
@@ -111,49 +108,42 @@ npm run package:check
 
 `lint` means strict TypeScript plus JavaScript syntax checking, not an ESLint/style audit. See [server browser/operator boundaries](server/browser/README.md) before any deployment. Nothing in this integration authorizes installing/restarting the live plugin or logging in through model tools.
 
-## Inherited installation reference
+## Install
 
-The following is retained upstream documentation. A ClawHub install below installs the public upstream package, **not this fork**. Deployment requires separate operator review.
+KleinClaw Server requires OpenClaw 2026.6.5 or newer. The plugin ID stays
+`kleinclaw`, so it replaces an installed upstream KleinClaw.
 
-KleinClaw requires OpenClaw 2026.6.5 or newer.
+### From a release (recommended)
 
-### Managed installs
-
-```bash
-openclaw plugins install clawhub:kleinclaw
-```
-
-Managed installs enable KleinClaw automatically. Restart or reload the Gateway
-after installing plugin code.
-
-OpenClaw asks you to review KleinClaw's declared tools before it installs or
-enables a third-party plugin. Noninteractive installs need
-`--accept-capabilities` after you have reviewed them.
-
-### Linked source checkout
-
-In a directory of your choice, run
+Download `kleinclaw-server-X.Y.Z.tgz` (and its `.sha256`) from the
+[latest release](https://github.com/x3muha/kleinclaw-server/releases/latest),
+then:
 
 ```bash
-git clone https://github.com/ilyaZar/kleinclaw
-cd kleinclaw
-npm ci --ignore-scripts
-```
-
-OpenClaw does not install dependencies for linked local paths. After installing
-the checkout's locked dependencies, build the published runtime, then link and
-enable it:
-
-```bash
-npm run build
-openclaw plugins install -l "$PWD"
-openclaw plugins enable kleinclaw
+sha256sum -c kleinclaw-server-X.Y.Z.tgz.sha256
+openclaw plugins install npm-pack:./kleinclaw-server-X.Y.Z.tgz
 openclaw gateway restart
 ```
 
-OpenClaw asks you to confirm the local source and review the declared tools.
-Noninteractive runs need `--force --accept-capabilities` on install and
-`--accept-capabilities` on enable, after that review.
+OpenClaw asks you to review the declared tools before it installs or enables a
+third-party plugin. Noninteractive installs need `--accept-capabilities` after
+that review. `openclaw plugins install clawhub:kleinclaw` installs the
+**upstream** package, not this fork.
+
+### From a source checkout
+
+```bash
+git clone https://github.com/x3muha/kleinclaw-server
+cd kleinclaw-server
+npm ci --ignore-scripts
+npm run build
+openclaw plugins install "$PWD" --force
+openclaw gateway restart
+```
+
+OpenClaw does not install dependencies for local paths, so run `npm ci` and
+`npm run build` before installing. Noninteractive runs need
+`--accept-capabilities` after reviewing the tools.
 
 ### First browser login
 
@@ -805,17 +795,25 @@ out of chat**. The runtime handles auth and listing work locally through your
 configured workspace. Fix auth and account state locally, then run
 `kleinanzeigen_verify` again.
 
-## Development
+## Releases
 
-```bash
-npm test
-npm run package:check
-npm pack --dry-run --json --ignore-scripts
-npx clawhub package publish . --dry-run --json \
-  --source-repo ilyaZar/kleinclaw \
-  --source-commit "$(git rev-parse HEAD)" \
-  --source-ref "$(git branch --show-current)"
-```
+Every push and pull request runs `.github/workflows/ci.yml` on GitHub-hosted
+runners (lint, build, generated-file check, tests, package checks). This
+repository is public, so no workflow ever runs on a self-hosted runner.
+
+To release version `X.Y.Z`:
+
+1. Set `X.Y.Z` in `package.json`, `openclaw.plugin.json`,
+   `miniclaw/package.json`, `miniclaw/src/cli/cli-help.ts` and both
+   `package-lock.json` files, and add a `## X.Y.Z - YYYY-MM-DD` section to
+   `CHANGELOG.md`.
+2. `npm run lint && npm test && npm run generated:check`, commit, push.
+3. `git tag vX.Y.Z && git push origin vX.Y.Z`
+
+The tag starts `.github/workflows/release.yml`: it checks that the tag matches
+`package.json`, runs all checks again, packs `kleinclaw-server-X.Y.Z.tgz` with
+a SHA-256 file and creates the GitHub release with the CHANGELOG section as
+notes.
 
 ## Disclaimer
 
