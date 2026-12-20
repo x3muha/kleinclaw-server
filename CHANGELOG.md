@@ -8,6 +8,11 @@ First release of the KleinClaw Server fork (x3muha/kleinclaw-server), based on
 KleinClaw 0.3.0. Server use with an attached browser, verified live on
 kleinanzeigen.de: download, publish, update, delete, extend, messages.
 
+- own logo with "SERVER" lettering (`assets/repo_logo_server.png`), based on
+  the upstream KleinClaw artwork
+- CI on GitHub-hosted runners and tag-driven releases with an installable
+  `kleinclaw-server-X.Y.Z.tgz` plugin package
+
 - download: the owner view prefixes the title with a status label
   (`<span>Reserviert •</span>…`, "Gelöscht •"); downloads now read only the
   heading's own text and strip known labels, so saved titles are the real

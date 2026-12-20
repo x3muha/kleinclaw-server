@@ -24,7 +24,7 @@ Server safety: default approval remains `all`; “Always allow” never persists
 </p>
 
 <p align="center">
-  <img alt="kleinclaw-logo" src="assets/repo_logo2.png" width="480">
+  <img alt="KleinClaw Server logo" src="assets/repo_logo_server.png" width="480">
 </p>
 
 KleinClaw is an OpenClaw plugin for publishing "Inserate" on `kleinanzeigen.de`:

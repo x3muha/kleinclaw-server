@@ -112,6 +112,7 @@ describe("package contents", () => {
       "assets/repo_logo2.png",
       "assets/repo_logo.png",
       "assets/repo_logo_upstream.png",
+      "assets/repo_logo_server.png",
       "assets/openclaw-code-plugin.svg",
       "specs/port_ts_plan.md",
       "miniclaw/test/package-surface.test.js",
