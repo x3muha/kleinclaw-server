@@ -11,10 +11,34 @@ import { LoginConfig } from "../dist/model/browser-login-config.js";
 import { NeedsLoginError } from "../dist/auth.js";
 
 const expected = createHash("sha256").update("fixture@example.invalid").digest("hex");
-it("messaging requires manual account binding and never evaluates credentials mode", async () => {
+it("messaging requires an account binding and never evaluates an unbound config", async () => {
   const page = { evaluate() { assert.fail("no unbound evaluation"); } };
   await assert.rejects(assertBoundMessageSession(page, new LoginConfig()), NeedsLoginError);
   await assert.rejects(assertBoundMessageSession(page, new LoginConfig({mode: "manual"})), NeedsLoginError);
+  // credentials mode without an e-mail username stays unbound
+  await assert.rejects(assertBoundMessageSession(page, new LoginConfig({username: "not-an-email", password: "x"})), NeedsLoginError);
+});
+
+it("credentials mode binds messages to the configured e-mail, exactly (live 2026-12-20)", async () => {
+  const config = new LoginConfig({username: "Fixture@Example.invalid", password: "never-used"});
+  for (const [email, allowed] of [
+    ["fixture@example.invalid", true],
+    ["other@example.invalid", false],
+    ["xfixture@example.invalid", false],
+  ]) {
+    const dom = new JSDOM(`<p data-testid="logged-in-user">angemeldet als: ${email}</p>`, {url: "https://www.kleinanzeigen.de/"});
+    const scripts = [];
+    const page = { evaluate: async script => {
+      scripts.push(script);
+      const value = await vm.runInNewContext(script, {document: dom.window.document, location: dom.window.location, crypto: webcrypto, TextEncoder});
+      assert.equal(typeof value, "boolean"); return value;
+    } };
+    if (allowed) assert.equal(await assertBoundMessageSession(page, config), undefined);
+    else await assert.rejects(assertBoundMessageSession(page, config), NeedsLoginError);
+    // neither the username nor the password is sent to the page in clear text
+    assert.ok(scripts.every(script => !script.toLowerCase().includes("fixture@example.invalid") && !script.includes("never-used")));
+    dom.window.close();
+  }
 });
 
 it("message session boundary checks origin and pinned identity without returning it", async () => {

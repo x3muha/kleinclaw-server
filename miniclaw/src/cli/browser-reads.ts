@@ -5,7 +5,8 @@
 
 import path from "node:path";
 import { getLoginState, NeedsLoginError, type LoginController } from "../auth.js";
-import { type LoginConfig } from "../model/browser-login-config.js";
+import { createHash } from "node:crypto";
+import { LoginConfig } from "../model/browser-login-config.js";
 
 import { createBrowserSession, type BrowserSession } from "../browser-session.js";
 import { loadConfigFile, loadDataFile } from "../io.js";
@@ -45,10 +46,34 @@ export type OpenReadSession = (parsed: ParsedArgs, workspace: Workspace | null) 
   close(): Promise<void>;
 }>;
 
+/**
+ * SHA-256 of the account the message session must belong to: the pinned
+ * `expected_account_sha256` in manual mode, or the configured
+ * `login.username` (e-mail) in credentials mode (owner decision 2026-12-20:
+ * credentials mode already names the account, so it binds messages too).
+ * Null means unbound.
+ */
+export function messageAccountSha256(credentials: LoginConfig): string | null {
+  if (credentials.mode === "manual") {
+    return /^[a-f0-9]{64}$/.test(credentials.expectedAccountSha256 ?? "")
+      ? credentials.expectedAccountSha256
+      : null;
+  }
+  const username = (credentials.username ?? "").trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(username)) {
+    return null;
+  }
+  return createHash("sha256").update(username).digest("hex");
+}
+
 export async function assertBoundMessageSession(page: ReadPage, credentials: LoginConfig): Promise<void> {
-  if (credentials.mode !== "manual" || !credentials.expectedAccountSha256) throw new NeedsLoginError();
+  const expected = messageAccountSha256(credentials);
+  if (expected === null) throw new NeedsLoginError();
   const controller = { webExecute: (script: string) => page.evaluate(script) } as unknown as LoginController;
-  if (!(await getLoginState(controller, credentials, { captureSelectorDiagnostics: false })).isLoggedIn) {
+  // Always the exact-account page check of manual mode: only a boolean leaves
+  // the page, no credentials are submitted and no login flow runs.
+  const binding = new LoginConfig({ mode: "manual", expected_account_sha256: expected });
+  if (!(await getLoginState(controller, binding, { captureSelectorDiagnostics: false })).isLoggedIn) {
     throw new NeedsLoginError();
   }
 }
@@ -56,7 +81,7 @@ export async function assertBoundMessageSession(page: ReadPage, credentials: Log
 async function openLiveReadSession(parsed: ParsedArgs, workspace: Workspace | null) {
   const config = await loadConfigFile(parsed.configPath);
   const needsAccount = parsed.command === "messages" || parsed.command === "send-message";
-  if (needsAccount && (config.login.mode !== "manual" || !config.login.expectedAccountSha256)) throw new NeedsLoginError();
+  if (needsAccount && messageAccountSha256(config.login) === null) throw new NeedsLoginError();
   const session: BrowserSession = await createBrowserSession(config, {
     allowLiveBrowser: parsed.allowLiveBrowser,
     cwd: path.dirname(parsed.configPath),

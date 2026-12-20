@@ -13,6 +13,7 @@ export interface LoadedDownloadCommand {
     savedAds: LoadedAd[];
 }
 export declare function assertSaveDraftAds(ads: readonly LoadedAd[]): void;
+export declare function assertExplicitIdsFound(parsed: Pick<ParsedArgs, "command" | "adsSelector">, ads: readonly LoadedAd[]): void;
 export declare function assertFillOnlyAds(ads: readonly LoadedAd[]): void;
 export declare function loadSideEffectAds(parsed: ParsedArgs): Promise<LoadedSideEffectAds>;
 export declare function resolveDownloadDir(config: Config, configPath: string, workspace: Workspace): string;

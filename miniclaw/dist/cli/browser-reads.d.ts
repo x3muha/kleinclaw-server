@@ -1,4 +1,4 @@
-import { type LoginConfig } from "../model/browser-login-config.js";
+import { LoginConfig } from "../model/browser-login-config.js";
 import { type Workspace } from "../workspace.js";
 import { type ParsedArgs } from "./cli-types.js";
 /** Machine-readable result line on stdout; everything else goes to stderr. */
@@ -16,6 +16,14 @@ export type OpenReadSession = (parsed: ParsedArgs, workspace: Workspace | null) 
     page: ReadPage;
     close(): Promise<void>;
 }>;
+/**
+ * SHA-256 of the account the message session must belong to: the pinned
+ * `expected_account_sha256` in manual mode, or the configured
+ * `login.username` (e-mail) in credentials mode (owner decision 2026-12-20:
+ * credentials mode already names the account, so it binds messages too).
+ * Null means unbound.
+ */
+export declare function messageAccountSha256(credentials: LoginConfig): string | null;
 export declare function assertBoundMessageSession(page: ReadPage, credentials: LoginConfig): Promise<void>;
 export declare function runMarketSearch(parsed: ParsedArgs, workspace: Workspace | null, openSession?: OpenReadSession): Promise<number>;
 export declare function runMessages(parsed: ParsedArgs, workspace: Workspace | null, openSession?: OpenReadSession): Promise<number>;

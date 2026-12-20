@@ -18,3 +18,5 @@ export declare function fetchAnonymousAdDimensions(adId: number, { fetchImpl, ti
     fetchImpl?: typeof fetch;
     timeoutMs?: number;
 }): Promise<Record<string, unknown> | null>;
+export declare function stripOwnerStatusPrefix(title: string): string;
+export declare const AD_TITLE_PAGE_SCRIPT: string;

@@ -203,3 +203,29 @@ export async function fetchAnonymousAdDimensions(
   }
   return null;
 }
+
+// Status labels Kleinanzeigen shows to the logged-in owner in front of the
+// title, e.g. <span>Reserviert •</span>Titel (live 2026-12-20). They are not
+// part of the ad title and must never be saved or republished.
+const OWNER_STATUS_PREFIX =
+  /^\s*(?:Reserviert|Gelöscht|Geloescht|Pausiert|Deaktiviert|Verkauft|Abgelaufen|Entwurf|In Prüfung|In Pruefung)\s*•\s*/i;
+
+export function stripOwnerStatusPrefix(title: string): string {
+  let result = title.trim();
+  let previous = "";
+  while (result !== previous) {
+    previous = result;
+    result = result.replace(OWNER_STATUS_PREFIX, "").trim();
+  }
+  return result;
+}
+
+// Title text of #viewad-title without child elements (the owner status
+// <span>); null when the heading is missing.
+export const AD_TITLE_PAGE_SCRIPT = String.raw`(() => {
+  const heading = document.getElementById("viewad-title");
+  if (!heading) return null;
+  const clone = heading.cloneNode(true);
+  for (const child of [...clone.children]) child.remove();
+  return (clone.textContent || "").replace(/\s+/g, " ").trim();
+})()`;

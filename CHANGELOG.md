@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- download: the owner view prefixes the title with a status label
+  (`<span>Reserviert •</span>…`, "Gelöscht •"); downloads now read only the
+  heading's own text and strip known labels, so saved titles are the real
+  ones (live 2026-12-20: "Reserviert •APC …" with 77 instead of 65 chars)
+- delete: explicit IDs also delete ads that are inactive locally (paused or
+  reserved ads), and an ID without a local ad file fails the run instead of
+  ending as a silent `no_op` (live 2026-12-20)
+- messages/send-message: credentials mode now binds the message session to
+  the configured `login.username` e-mail, using the same exact page check as
+  `expected_account_sha256` (only a boolean leaves the page, no credentials
+  are submitted). Before, credentials mode always returned `needs_login`
+  although the browser was logged in (owner decision 2026-12-20)
 - invalid ads no longer block a run (owner decision 2026-12-13, deliberate
   departure from the Python parity of "validate everything first"): an ad
   file that fails validation is skipped with `[warning] <path>: skipped,

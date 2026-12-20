@@ -1,5 +1,6 @@
 import { loadConfigFile } from "../io.js";
 import { type LoadedAd, loadSelectedAds } from "../selection.js";
+import { assertExplicitIdsFound } from "./cli-loaders.js";
 import { assertFillOnlyAds, assertSaveDraftAds } from "./cli-loaders.js";
 import { noAdsMessage } from "./cli-messages.js";
 import { prepareCommand } from "./cli-parser.js";
@@ -83,7 +84,11 @@ export async function planCommand(
     ...(parsed.command === "extend" || parsed.command === "delete"
       ? { enforceLengthLimits: false }
       : {}),
+    // Deleting explicit IDs must not depend on the local active flag: a
+    // paused or reserved ad is often inactive locally (live 2026-12-20).
+    ...(parsed.command === "delete" ? { ignoreInactive: false } : {}),
   });
+  assertExplicitIdsFound({ command: parsed.command, adsSelector: prepared.adsSelector }, ads);
   if (parsed.saveDraft) {
     assertSaveDraftAds(ads);
   }

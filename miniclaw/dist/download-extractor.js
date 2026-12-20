@@ -9,7 +9,7 @@ import { extractCategoryFromAdPage as extractPageCategory, extractSpecialAttribu
 import { extractContactFromAdPage as extractPageContact, extractSellDirectlyFromAdPage as extractPageSellDirectly, } from "./download-extractor/download-extractor-contact.js";
 import { downloadAndSaveImage as downloadImageFile, downloadImagesFromAdPage as downloadPageImages, } from "./download-extractor/download-extractor-images.js";
 import { islandContactName, islandCreationDate, islandImageUrls, islandPricing, islandShippingText, readIslandProps, } from "./download-extractor/download-extractor-island.js";
-import { dimensionsFromBelenConf, fetchAnonymousAdDimensions, parseGermanCreationDate, textAttribute, translateDamageAttribute, } from "./download-extractor/download-extractor-page-data.js";
+import { dimensionsFromBelenConf, fetchAnonymousAdDimensions, parseGermanCreationDate, textAttribute, translateDamageAttribute, AD_TITLE_PAGE_SCRIPT, stripOwnerStatusPrefix, } from "./download-extractor/download-extractor-page-data.js";
 import { extractPricingInfoFromAdPage as extractPagePricingInfo, extractShippingInfoFromAdPage as extractPageShippingInfo, } from "./download-extractor/download-extractor-pricing-shipping.js";
 import { renderDownloadAdFileStem as renderConfiguredDownloadAdFileStem, renderDownloadFolderName as renderConfiguredDownloadFolderName, } from "./download-extractor/download-extractor-naming.js";
 import { fileExists, removeTreeWithRetries, saveDownloadedAd, STAGING_DIR_PREFIX, } from "./download-extractor/download-extractor-persistence.js";
@@ -52,7 +52,18 @@ export class DownloadAdExtractor {
         });
     }
     async extractTitleFromAdPage() {
-        return this.controller.webText(By.ID, "viewad-title");
+        // The owner view prefixes the title with a status <span> ("Reserviert •",
+        // "Gelöscht •"); read only the heading's own text and strip known labels.
+        try {
+            const own = await this.controller.webExecute(AD_TITLE_PAGE_SCRIPT);
+            if (typeof own === "string" && own.trim()) {
+                return stripOwnerStatusPrefix(own);
+            }
+        }
+        catch {
+            // fall back to the full heading text below
+        }
+        return stripOwnerStatusPrefix(await this.controller.webText(By.ID, "viewad-title"));
     }
     async extractCategoryFromAdPage() {
         return extractPageCategory(this.controller);

@@ -36,6 +36,8 @@ import {
   parseGermanCreationDate,
   textAttribute,
   translateDamageAttribute,
+  AD_TITLE_PAGE_SCRIPT,
+  stripOwnerStatusPrefix,
 } from "./download-extractor/download-extractor-page-data.js";
 import {
   extractPricingInfoFromAdPage as extractPagePricingInfo,
@@ -168,7 +170,17 @@ export class DownloadAdExtractor {
   }
 
   async extractTitleFromAdPage(): Promise<string> {
-    return this.controller.webText(By.ID, "viewad-title");
+    // The owner view prefixes the title with a status <span> ("Reserviert •",
+    // "Gelöscht •"); read only the heading's own text and strip known labels.
+    try {
+      const own = await this.controller.webExecute(AD_TITLE_PAGE_SCRIPT);
+      if (typeof own === "string" && own.trim()) {
+        return stripOwnerStatusPrefix(own);
+      }
+    } catch {
+      // fall back to the full heading text below
+    }
+    return stripOwnerStatusPrefix(await this.controller.webText(By.ID, "viewad-title"));
   }
 
   async extractCategoryFromAdPage(): Promise<string> {
