@@ -28,7 +28,7 @@ projects it is built on. All original copyright and license headers are retained
 ## Changes in this fork
 
 Modifications © 2026 x3muha ([@x3muha](https://github.com/x3muha)), see
-`CHANGELOG.md`. Highlights: server/headless-browser operation (attach to a running
+`CHANGELOG.md`; an overview is in `README.md` ("Differences from upstream KleinClaw" / "Unterschiede zum Original"). Highlights: server/headless-browser operation (attach to a running
 browser via CDP), safe config initialisation, structured progress and error
 reporting for live runs (resume hints, uncertain results instead of blind retries),
 current Kleinanzeigen confirmation-page detection for publish/update, verified DHL

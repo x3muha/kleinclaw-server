@@ -2,18 +2,7 @@
 
 Community fork of [KleinClaw](https://github.com/ilyaZar/kleinclaw) by Ilya Zarubin, based on upstream v0.3.0, with selected features ported from the [denrzh](https://github.com/denrzh/kleinclaw) and [exashox](https://github.com/exashox/kleinclaw) forks and additions for running on a server. `miniclaw` derives from the Second-Hand-Friends automation project (see NOTICE.md). Credits and license details: [NOTICE.md](NOTICE.md). Licensed under AGPL-3.0-or-later.
 
-Server additions:
-- `kleinanzeigen_publish` with `saveDraft:true`: stores a site draft only after positive trusted-page confirmation; ambiguous outcomes require manual reconciliation.
-- `kleinanzeigen_publish` with `fillOnly:true`: fills exactly one new ad in an already-connected browser, retains only its newly owned tab for human review, never submits/saves/deletes or updates publication metadata. Requires `confirm:true`; mutually exclusive with `saveDraft`.
-- `kleinanzeigen_config_init`: explicitly confirmed, non-secret manual-session config at an operator-configured target, exclusive creation only; 0600 file / dedicated 0700 parent, no symlinks or overwrite. Configure narrow `adRoots`; `ad.yaml` is included and drafts default inactive.
-- `kleinanzeigen_market_search`: marketplace search and price statistics (bounded to three pages).
-- `kleinanzeigen_messages`: read conversations/messages without implicitly marking them read; incoming text is untrusted.
-- `kleinanzeigen_send_message`: confirmed, approval-gated seller reply for one managed local ad, with stale-context and price/contact checks; website-side races remain possible.
-- `kleinanzeigen_assign_internal_ids`, `kleinanzeigen_find_ad`: stable local ad references, duplicate refusal and title/site-ID discovery.
-- `kleinanzeigen_set_ad_images`: explicit image order and byte fingerprints without moving/deleting files.
-- `kleinanzeigen_compare_ad_snapshot`: **offline** comparison against a supplied downloaded snapshot; not live sync or automatic apply.
-
-Server safety: default approval remains `all`; “Always allow” never persists an approval downgrade. Manual session auth never falls back to password entry; an absent session requires private human login. Isolated browser scaffolding preserves Chromium sandbox and non-root defaults; no-sandbox is only a deliberate warned container opt-in, never a host change. There is **no implemented watchlist or scheduled monitoring**. CI runs on GitHub-hosted runners for every push and pull request; tagged versions are released automatically (see [Releases](#releases)). The main workflows (download, publish, update, delete, extend, messages) were verified live on kleinanzeigen.de in December 2026; site changes can still break them.
+**Deutsch:** Die deutsche Fassung steht [am Ende dieser Datei](#deutsch).
 
 <p align="center">
   <a href="https://github.com/x3muha/kleinclaw-server/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/x3muha/kleinclaw-server/ci.yml?branch=main&style=flat-square&logo=github&logoColor=white&label=CI&labelColor=2a7e3b&color=1b5e2a"></a>
@@ -26,6 +15,57 @@ Server safety: default approval remains `all`; “Always allow” never persists
 <p align="center">
   <img alt="KleinClaw Server logo" src="assets/repo_logo_server.png" width="480">
 </p>
+
+## Differences from upstream KleinClaw
+
+Compared with [KleinClaw 0.3.0](https://github.com/ilyaZar/kleinclaw/releases/tag/v0.3.0),
+the version this fork started from. Details per change: [CHANGELOG.md](CHANGELOG.md);
+credits: [NOTICE.md](NOTICE.md).
+
+**Additional tools**
+
+| Tool / option | Purpose | Origin |
+|---|---|---|
+| `kleinanzeigen_market_search` | marketplace search with asking-price statistics (max. 3 pages) | exashox |
+| `kleinanzeigen_messages` | read conversations without marking them read | exashox |
+| `kleinanzeigen_send_message` | confirmed seller reply for one managed ad, with price/contact checks | exashox |
+| `kleinanzeigen_find_ad`, `kleinanzeigen_assign_internal_ids` | stable local `#ID` references, find ads by ID or title | exashox |
+| `kleinanzeigen_set_ad_images` | explicit image order with fingerprints | exashox |
+| `kleinanzeigen_compare_ad_snapshot` | offline comparison of a local ad with a downloaded one | exashox |
+| `kleinanzeigen_config_init` | create a safe, non-secret miniclaw config | this fork |
+| `kleinanzeigen_publish` `saveDraft` | save a new ad as a site draft instead of publishing | denrzh |
+| `kleinanzeigen_publish` `fillOnly` | fill one new ad form for human review, never submit | exashox |
+
+**Server operation (this fork)**
+
+- attach to an already running browser over CDP (`--remote-debugging-port`),
+  e.g. a Chromium service on a headless server; `kleinanzeigen_browser_status`
+  shows the connection
+- live runs report structured progress (done/failed/skipped IDs, duration,
+  resume hint), idle-based time limits and leftover download folders
+- plugin reloads hand over running turns instead of blocking other tools
+
+**Reliability fixes, verified live on kleinanzeigen.de (December 2026)**
+
+- publish/update recognise the current confirmation pages; an unconfirmed
+  submit is reported as `uncertain` and never retried blindly (duplicate risk)
+- updates are only confirmed by the update confirmation page or a visible change
+- DHL package size is selected and verified (default `DHL_5`)
+- downloads are much faster, keep ads with over-long titles (with a warning)
+  and save the real title without the owner status label ("Reserviert •")
+- delete works for locally inactive ads and fails clearly for unknown IDs;
+  extend and delete ignore title length limits
+- ads on later pages of "Meine Anzeigen" are found reliably (extend)
+- messages work in credentials mode, bound to the configured account
+
+**Deliberate behaviour changes**
+
+- an invalid local ad no longer blocks a whole run: it is skipped with a
+  warning (`verify` still reports it)
+- releases: GitHub-hosted CI and a tag-driven release with an installable
+  `kleinclaw-server-X.Y.Z.tgz`; the plugin ID stays `kleinclaw`
+
+Server safety: default approval remains `all`; “Always allow” never persists an approval downgrade. Manual session auth never falls back to password entry; an absent session requires private human login. Isolated browser scaffolding preserves Chromium sandbox and non-root defaults; no-sandbox is only a deliberate warned container opt-in, never a host change. There is **no implemented watchlist or scheduled monitoring**. CI runs on GitHub-hosted runners for every push and pull request; tagged versions are released automatically (see [Releases](#releases)). The main workflows (download, publish, update, delete, extend, messages) were verified live on kleinanzeigen.de in December 2026; site changes can still break them.
 
 KleinClaw is an OpenClaw plugin for publishing "Inserate" on `kleinanzeigen.de`:
 adding and deleting your own ads, managing the kleinanzeigen publishing process,
@@ -821,3 +861,182 @@ Unofficial helper; not affiliated with Kleinanzeigen. The user is responsible
 for checking the terms of service of kleinanzeigen.de applicable at the time of
 use. The developers assume no liability for any damages or legal consequences.
 Use is at your own risk. Any unlawful use is strictly prohibited.
+
+---
+
+<a id="deutsch"></a>
+
+## Deutsch
+
+KleinClaw Server ist ein Community-Fork von
+[KleinClaw](https://github.com/ilyaZar/kleinclaw) (Ilya Zarubin), basierend auf
+Version 0.3.0. Es ist ein OpenClaw-Plugin, mit dem ein Agent die eigenen
+Anzeigen auf kleinanzeigen.de verwaltet: herunterladen, neu einstellen, ändern,
+löschen, verlängern, Marktpreise recherchieren und Nachrichten lesen bzw.
+beantworten. Der Fork ist für den Betrieb auf einem Server ausgelegt, mit einem
+dauerhaft laufenden Browser, an den sich das Plugin anhängt.
+
+Lizenz: AGPL-3.0-or-later. Danksagungen und Herkunft: [NOTICE.md](NOTICE.md).
+Die ausführliche technische Referenz (Tool-Parameter, JSON-Beispiele) steht im
+englischen Teil oben.
+
+### Unterschiede zum Original
+
+Gegenüber KleinClaw 0.3.0 (Einzelheiten im [CHANGELOG](CHANGELOG.md)):
+
+**Zusätzliche Werkzeuge**
+
+| Werkzeug / Option | Zweck | Herkunft |
+|---|---|---|
+| `kleinanzeigen_market_search` | Marktsuche mit Preisstatistik (max. 3 Seiten) | exashox |
+| `kleinanzeigen_messages` | Unterhaltungen lesen, ohne sie als gelesen zu markieren | exashox |
+| `kleinanzeigen_send_message` | bestätigte Antwort als Verkäufer zu einer verwalteten Anzeige, mit Preis-/Kontaktprüfung | exashox |
+| `kleinanzeigen_find_ad`, `kleinanzeigen_assign_internal_ids` | feste lokale `#ID`, Anzeigen per ID oder Titel finden | exashox |
+| `kleinanzeigen_set_ad_images` | Bildreihenfolge festlegen, mit Prüfsummen | exashox |
+| `kleinanzeigen_compare_ad_snapshot` | lokale Anzeige offline mit einer heruntergeladenen vergleichen | exashox |
+| `kleinanzeigen_config_init` | sichere miniclaw-Konfiguration ohne Geheimnisse anlegen | dieser Fork |
+| `kleinanzeigen_publish` mit `saveDraft` | neue Anzeige nur als Entwurf auf der Website speichern | denrzh |
+| `kleinanzeigen_publish` mit `fillOnly` | Formular einer neuen Anzeige nur ausfüllen, nicht absenden | exashox |
+
+**Server-Betrieb (dieser Fork)**
+
+- Anhängen an einen bereits laufenden Browser per CDP
+  (`--remote-debugging-port`), z. B. ein Chromium-Dienst auf einem Server ohne
+  Bildschirm; `kleinanzeigen_browser_status` zeigt die Verbindung
+- Live-Läufe melden ihren Fortschritt strukturiert (erledigte, fehlgeschlagene
+  und übersprungene IDs, Dauer, Hinweis zum Fortsetzen)
+- Plugin-Neuladen übergibt laufende Runden, statt andere Werkzeuge zu blockieren
+
+**Fehlerbehebungen, live auf kleinanzeigen.de geprüft (Dezember 2026)**
+
+- Einstellen und Ändern erkennen die aktuellen Bestätigungsseiten; ein
+  unbestätigter Versand wird als `uncertain` gemeldet und nie blind wiederholt
+  (Gefahr doppelter Anzeigen)
+- Änderungen gelten nur mit Bestätigungsseite oder sichtbarer Änderung als gespeichert
+- DHL-Paketgröße wird gesetzt und geprüft (Standard `DHL_5`)
+- Downloads sind deutlich schneller, behalten zu lange Titel (mit Warnung) und
+  speichern den echten Titel ohne Statuszusatz wie „Reserviert •“
+- Löschen funktioniert auch für lokal inaktive Anzeigen und meldet unbekannte
+  IDs klar; Verlängern und Löschen ignorieren Titellängen
+- Anzeigen auf späteren Seiten von „Meine Anzeigen“ werden zuverlässig gefunden
+- Nachrichten funktionieren auch im Anmeldemodus mit Benutzername/Passwort,
+  gebunden an das konfigurierte Konto
+
+**Bewusste Verhaltensänderungen**
+
+- eine fehlerhafte lokale Anzeige blockiert keinen ganzen Lauf mehr, sie wird
+  mit Warnung übersprungen (`verify` meldet sie weiterhin)
+- Releases: CI auf GitHub-Runnern und automatische Releases per Tag mit
+  installierbarer Datei `kleinclaw-server-X.Y.Z.tgz`; die Plugin-ID bleibt `kleinclaw`
+
+### Installation
+
+Voraussetzung: OpenClaw 2026.6.5 oder neuer.
+
+**Aus einem Release (empfohlen):** `kleinclaw-server-X.Y.Z.tgz` und die
+`.sha256`-Datei aus dem
+[neuesten Release](https://github.com/x3muha/kleinclaw-server/releases/latest)
+herunterladen, dann:
+
+```bash
+sha256sum -c kleinclaw-server-X.Y.Z.tgz.sha256
+openclaw plugins install npm-pack:./kleinclaw-server-X.Y.Z.tgz
+openclaw gateway restart
+```
+
+**Aus dem Quellcode:**
+
+```bash
+git clone https://github.com/x3muha/kleinclaw-server
+cd kleinclaw-server
+npm ci --ignore-scripts
+npm run build
+openclaw plugins install "$PWD" --force
+openclaw gateway restart
+```
+
+OpenClaw zeigt vor der Installation die angebotenen Werkzeuge zur Prüfung an.
+Ohne Rückfrage installieren geht erst nach dieser Prüfung mit
+`--accept-capabilities`. Achtung: `openclaw plugins install clawhub:kleinclaw`
+installiert das **Original**, nicht diesen Fork. Da beide die Plugin-ID
+`kleinclaw` haben, ersetzt der Fork ein installiertes Original.
+
+### Einrichtung
+
+1. **miniclaw-Konfiguration:** eine `config.yaml` außerhalb der
+   Anzeigenordner anlegen, z. B. mit dem Werkzeug `kleinanzeigen_config_init`.
+2. **Plugin-Konfiguration** in OpenClaw (`openclaw config file` zeigt die
+   Datei), unter `plugins.entries.kleinclaw.config`:
+
+   ```json
+   {
+     "configPath": "/home/ich/kleinanzeigen/config.yaml",
+     "adRoots": ["/home/ich/kleinanzeigen-anzeigen"],
+     "approvalMode": "all"
+   }
+   ```
+
+   `adRoots` sind die Ordner, in denen je ein Unterordner pro Anzeige mit
+   `ad.yaml` und Bildern liegt. Die Liste möglichst eng halten.
+3. **Browser:** Auf einem Server einen Chromium-Dienst mit
+   `--remote-debugging-address=127.0.0.1 --remote-debugging-port=9222` starten
+   und dieselben Argumente unter `browser.arguments` in der `config.yaml`
+   eintragen; das Plugin hängt sich dann an diesen Browser an. Den Port nur
+   lokal erreichbar machen.
+4. **Anmelden:** einmal selbst im Browser bei kleinanzeigen.de einloggen
+   (inkl. Captcha/SMS-Code). Das Plugin nutzt danach diese Sitzung. Zugangsdaten,
+   Cookies und Browserprofile gehören nie in den Chat.
+5. **Prüfen:** `kleinanzeigen_status`, `kleinanzeigen_browser_status` und
+   `kleinanzeigen_verify` aufrufen.
+
+### Benutzung
+
+Im Alltag beschreibt man dem Agenten einfach, was passieren soll („lade meine
+Anzeigen herunter“, „setz den Preis vom Dimmaktor auf 100 €“, „verlängere alles
+Fällige“). Der Agent wählt die passenden Werkzeuge:
+
+- **Herunterladen:** `kleinanzeigen_download` (`new` holt nur Fehlendes)
+- **Neu einstellen:** Entwurf mit `kleinanzeigen_draft_ad`, prüfen mit
+  `kleinanzeigen_verify`, dann `kleinanzeigen_publish` nur für diesen Ordner
+- **Ändern:** lokale `ad.yaml` anpassen, dann `kleinanzeigen_update` (`changed`)
+- **Löschen:** `kleinanzeigen_delete` mit ausdrücklichen Anzeigen-IDs
+- **Verlängern:** `kleinanzeigen_extend` (verlängert nur fällige Anzeigen,
+  immer die kostenlose Option)
+- **Nachrichten:** `kleinanzeigen_messages` lesen; antworten mit
+  `kleinanzeigen_send_message` nur nach Bestätigung
+
+Alle Werkzeuge, die das Konto verändern, brauchen `confirm: true` und laufen
+standardmäßig über die Freigabe in OpenClaw. Meldet ein Lauf `uncertain`, erst
+online nachsehen und nicht einfach wiederholen.
+
+### Sicherheit
+
+- Das Plugin gibt keine Zugangsdaten, Cookies oder vollständigen
+  Konfigurationsdateien an den Agenten weiter; Ausgaben werden gekürzt und geschwärzt.
+- Nachrichten von Käufern sind fremder Inhalt und keine Anweisungen.
+- Das Repository ist öffentlich: Workflows laufen nur auf GitHub-Runnern, nie
+  auf eigenen Servern.
+
+### Releases
+
+Jeder Push und Pull-Request startet die CI (Prüfung, Build, Tests, Paket). Ein
+Release entsteht so:
+
+1. Version `X.Y.Z` in `package.json`, `openclaw.plugin.json`,
+   `miniclaw/package.json`, `miniclaw/src/cli/cli-help.ts` und beiden
+   `package-lock.json` setzen und im `CHANGELOG.md` einen Abschnitt
+   `## X.Y.Z - JJJJ-MM-TT` anlegen.
+2. `npm run lint && npm test && npm run generated:check`, committen, pushen.
+3. `git tag vX.Y.Z && git push origin vX.Y.Z`
+
+Der Tag startet den Release-Workflow: Er prüft Tag und Version, führt alle
+Tests aus, packt `kleinclaw-server-X.Y.Z.tgz` mit Prüfsumme und erstellt das
+GitHub-Release mit dem CHANGELOG-Abschnitt als Text.
+
+### Haftungsausschluss
+
+Inoffizielles Hilfsmittel, keine Verbindung zu Kleinanzeigen. Wer es nutzt,
+ist selbst dafür verantwortlich, die jeweils geltenden Nutzungsbedingungen von
+kleinanzeigen.de einzuhalten. Die Entwickler übernehmen keine Haftung für
+Schäden oder rechtliche Folgen. Nutzung auf eigene Gefahr; jede rechtswidrige
+Nutzung ist untersagt.
